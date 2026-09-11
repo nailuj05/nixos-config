@@ -20,7 +20,14 @@
     hyprpicker          # Mod+Shift+C colour picker
     nautilus            # Mod+E file manager
 
+    claude-code
+    wl-clipboard
+    yt-dlp
+    ffmpeg
+    imagemagick
+
     spotify
+    discord
     obsidian
     thunderbird
   ];
@@ -47,8 +54,6 @@
   programs.btop = {
     enable = true;
     settings = {
-      # btop paints its own opaque background over the terminal's. Off means
-      # "use whatever the terminal has", which is kitty's background_opacity.
       theme_background = false;
     };
   };
@@ -77,9 +82,6 @@
     config.lib.file.mkOutOfStoreSymlink
       "${config.home.homeDirectory}/dotfiles/emacs/.emacs.custom.el";
 
-  # Carried over from dotfiles/zsh/.bash_aliases. -c makes a new frame, -q
-  # skips the startup message; -nw keeps it in the terminal and -n returns
-  # instead of blocking until the frame closes.
   programs.zsh.shellAliases = {
     et = "emacsclient -nw -cq";
     em = "emacsclient -cqn";
@@ -109,27 +111,14 @@
     shellIntegration.enableZshIntegration = true;
   };
 
-  # zsh itself is enabled system-wide, and the aliases plus the ssh/zoxide
-  # functions stay in configuration.nix so they keep working without
-  # home-manager. This half is only the prompt.
+  # --- zsh -------------------------------------------------
   programs.zsh = {
     enable = true;
-
-    # Sourced last by home-manager, which is what this plugin requires - it
-    # wraps every ZLE widget that exists at the time it loads, so anything
-    # binding widgets afterwards would not be highlighted.
     syntaxHighlighting.enable = true;
-
     autosuggestion.enable = true;
-
-    # Already the default, but the old .zshrc ran compinit explicitly, so
-    # state it rather than leave it to a default that could change.
     enableCompletion = true;
 
     plugins = [
-      # Powerlevel10k straight from nixpkgs, rather than the zinit bootstrap
-      # the old dotfiles used - nothing to git clone on first shell start,
-      # and the version is pinned by the flake like everything else.
       {
         name = "powerlevel10k";
         src = pkgs.zsh-powerlevel10k;
@@ -138,33 +127,17 @@
     ];
 
     initContent = lib.mkMerge [
-      # The instant prompt has to come before anything that writes to the
-      # terminal, so this is ordered ahead of the rest of .zshrc.
       (lib.mkBefore ''
         if [[ -r "''${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-''${(%):-%n}.zsh" ]]; then
           source "''${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-''${(%):-%n}.zsh"
         fi
       '')
-
-      # Prompt styling. Same line the old .zshrc used: ~/.p10k.zsh is written
-      # by `p10k configure` and stays a normal writable file, so re-running
-      # the wizard does not need a rebuild.
       ''
         [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
-
-        # Companion to the et/em aliases above. This one takes a path and
-        # opens it as root over TRAMP, which an alias cannot do - hence the
-        # `f() { ... }; f` wrapper in the original .bash_aliases.
         ets() {
           emacsclient -nw -cq "/sudo::$1"
         }
       ''
-
-      # Cursor navigation, carried over verbatim from the old .zshrc except
-      # for the second sequence on Home/End. zle puts the terminal into
-      # application cursor mode while a line is being edited, so those two
-      # keys arrive as ESC O H / ESC O F there and as ESC [ H / ESC [ F
-      # everywhere else; binding both means they work either way.
       ''
         bindkey '^[[H'    beginning-of-line
         bindkey '^[OH'    beginning-of-line
@@ -184,27 +157,27 @@
   programs.git = {
     enable = true;
     package = pkgs.gitFull;   # need this for credential-libsecret, send-email, gitk
-
-    userName = "Julian Limburg";
-    userEmail = "julian.limburg@gmx.de";
-
-    delta.enable = true;      # or difftastic.enable, not both
     lfs.enable = true;
-
-    aliases = {
-      s = "status -sb";
-      lg = "log --oneline --graph --decorate";
-      fixup = "commit --fixup";
-      ri = "rebase -i --autosquash";
-    };
-
     ignores = [ ".direnv/" "result" "result-*" ".envrc.local" ];
+    
+    settings = {
+      user.name = "Julian Limburg";
+      user.email = "julian.limburg@gmx.de";
 
-    extraConfig = {
+      delta.enable = true;
+
+      aliases = {
+        s = "status -sb";
+        lg = "log --oneline --graph --decorate";
+        fixup = "commit --fixup";
+        ri = "rebase -i --autosquash";
+      };
+      
       init.defaultBranch = "main";
 
       push = { autoSetupRemote = true; default = "current"; followTags = true; };
       pull.rebase = true;
+
       rebase = { autoStash = true; updateRefs = true; };
       fetch = { prune = true; pruneTags = true; };
 
