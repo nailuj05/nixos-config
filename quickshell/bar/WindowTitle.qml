@@ -1,8 +1,7 @@
 import QtQuick
 import qs.services
 
-// Focused window, shown as "App · title". Deliberately dim: it is context,
-// not something you should keep reading.
+// Focused window, shown as "App"
 Row {
     id: root
 
@@ -28,26 +27,5 @@ Row {
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
         font.weight: Font.Medium
-    }
-
-    Text {
-        height: root.height
-        verticalAlignment: Text.AlignVCenter
-        visible: Niri.windowTitle !== "" && Niri.windowAppId !== ""
-        text: "·"
-        color: Theme.textFaint
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSize
-    }
-
-    Text {
-        height: root.height
-        verticalAlignment: Text.AlignVCenter
-        text: Niri.windowTitle
-        color: Theme.textDim
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSize
-        elide: Text.ElideRight
-        width: Math.min(implicitWidth, root.maxWidth)
     }
 }
