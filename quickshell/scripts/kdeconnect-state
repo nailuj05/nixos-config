@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""KDE Connect bridge for the quickshell panel.
+
+Quickshell has no generic D-Bus client in QML - the only D-Bus things it
+exposes are DBusMenu and a fixed set of C++ services (Mpris, UPower,
+Notifications, SystemTray, ...). So the panel talks to kdeconnectd the same
+way services/Niri.qml talks to niri: a subprocess that prints JSON.
+
+busctl is used rather than a Python D-Bus binding because it ships with
+systemd and its `--json=short` output has a predictable shape. The two forms
+differ, which is the one thing worth remembering here:
+
+    call         -> {"type":"as","data":[[...]]}   data is a list of returns
+    get-property -> {"type":"as","data":[...]}     data is the value itself
+
+Usage:
+    kdeconnect-state                  one JSON line describing every device
+    kdeconnect-state ring     <id>    make the phone ring
+    kdeconnect-state pair     <id>    request pairing
+    kdeconnect-state accept   <id>    accept an incoming pair request
+    kdeconnect-state reject   <id>    cancel/refuse a pair request
+    kdeconnect-state unpair   <id>    forget the device
+    kdeconnect-state ping     <id>    send a ping
+    kdeconnect-state browse   <id>    mount over sftp and open in nautilus
+    kdeconnect-state unmount  <id>    unmount the sftp share
+    kdeconnect-state send-text <id> <text>
+    kdeconnect-state send-file <id> <path>...
+    kdeconnect-state refresh          re-scan the network
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+SERVICE = "org.kde.kdeconnect"
+DAEMON_PATH = "/modules/kdeconnect"
+DAEMON_IFACE = "org.kde.kdeconnect.daemon"
+DEVICE_IFACE = "org.kde.kdeconnect.device"
+
+# Plugin object lives at <device path>/<name>, and its interface is
+# org.kde.kdeconnect.device.<name>.
+FILE_MANAGER = os.environ.get("KDECONNECT_FILE_MANAGER", "nautilus")
+
+
+def _busctl(args, timeout=10):
+    try:
+        out = subprocess.run(
+            ["busctl", "--user", "--json=short"] + args,
+            capture_output=True, text=True, timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode != 0:
+        return None
+    try:
+        return json.loads(out.stdout)
+    except ValueError:
+        return None
+
+
+def call(path, iface, method, *args, timeout=10):
+    """Returns the first return value, or None if the call failed."""
+    res = _busctl(["call", SERVICE, path, iface, method] + [str(a) for a in args],
+                  timeout=timeout)
+    if res is None:
+        return None
+    data = res.get("data") or []
+    return data[0] if data else None
+
+
+def prop(path, iface, name):
+    """Returns the property value, or None if it could not be read."""
+    res = _busctl(["get-property", SERVICE, path, iface, name])
+    return None if res is None else res.get("data")
+
+
+def device_path(dev_id):
+    return "{}/devices/{}".format(DAEMON_PATH, dev_id)
+
+
+def plugin_path(dev_id, plugin):
+    return "{}/{}".format(device_path(dev_id), plugin)
+
+
+def plugin_iface(plugin):
+    return "{}.{}".format(DEVICE_IFACE, plugin)
+
+
+# --- state ---------------------------------------------------------------
+
+def collect():
+    ids = call(DAEMON_PATH, DAEMON_IFACE, "devices")
+    if ids is None:
+        # No daemon on the bus. Reported rather than raised so the panel can
+        # say "not running" instead of showing a stale device list.
+        return {"available": False, "devices": []}
+
+    pairing = prop(DAEMON_PATH, DAEMON_IFACE, "pairingRequests") or []
+    devices = []
+
+    for dev_id in ids:
+        dpath = device_path(dev_id)
+        name = prop(dpath, DEVICE_IFACE, "name")
+        if name is None:
+            # Raced with a device going away.
+            continue
+
+        # supportedPlugins is what the peer advertises; loadedPlugins() is
+        # what is actually running. Only the latter has D-Bus objects.
+        loaded = call(dpath, DEVICE_IFACE, "loadedPlugins") or []
+        short = {p.replace("kdeconnect_", "") for p in loaded}
+
+        dev = {
+            "id": dev_id,
+            "name": name,
+            "type": prop(dpath, DEVICE_IFACE, "type") or "desktop",
+            "reachable": bool(prop(dpath, DEVICE_IFACE, "isReachable")),
+            "paired": bool(prop(dpath, DEVICE_IFACE, "isPaired")),
+            "pairRequested": bool(prop(dpath, DEVICE_IFACE, "isPairRequested")),
+            "pairRequestedByPeer": dev_id in pairing,
+            "plugins": sorted(short),
+        }
+
+        if "battery" in short:
+            p = plugin_path(dev_id, "battery")
+            charge = prop(p, plugin_iface("battery"), "charge")
+            if charge is not None and charge >= 0:
+                dev["battery"] = {
+                    "charge": charge,
+                    "charging": bool(prop(p, plugin_iface("battery"), "isCharging")),
+                }
+
+        if "connectivity_report" in short:
+            p = plugin_path(dev_id, "connectivity_report")
+            iface = plugin_iface("connectivity_report")
+            strength = prop(p, iface, "cellularNetworkStrength")
+            if strength is not None and strength >= 0:
+                dev["signal"] = {
+                    "strength": strength,          # 0-4, not a percentage
+                    "type": prop(p, iface, "cellularNetworkType") or "",
+                }
+
+        if "sftp" in short:
+            p = plugin_path(dev_id, "sftp")
+            dev["sftp"] = {"mounted": bool(call(p, plugin_iface("sftp"), "isMounted"))}
+
+        devices.append(dev)
+
+    # Connected and paired first, then by name, so the list does not
+    # reshuffle every time an unpaired device is discovered.
+    devices.sort(key=lambda d: (not d["paired"], not d["reachable"], d["name"].lower()))
+    return {"available": True, "devices": devices}
+
+
+# --- actions -------------------------------------------------------------
+
+def plugin_action(dev_id, plugin, method, *args):
+    call(plugin_path(dev_id, plugin), plugin_iface(plugin), method, *args)
+
+
+def browse(dev_id):
+    p = plugin_path(dev_id, "sftp")
+    iface = plugin_iface("sftp")
+    # mountAndWait blocks until the sshfs mount is up, which is exactly what
+    # we want here - it saves the caller from polling isMounted().
+    if not call(p, iface, "mountAndWait", timeout=45):
+        err = call(p, iface, "getMountError") or "could not mount"
+        print("kdeconnect-state: browse failed: {}".format(err), file=sys.stderr)
+        return 1
+    point = call(p, iface, "mountPoint")
+    if not point:
+        print("kdeconnect-state: no mount point", file=sys.stderr)
+        return 1
+    subprocess.Popen([FILE_MANAGER, point],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] == "state":
+        print(json.dumps(collect()), flush=True)
+        return 0
+
+    cmd = argv[0]
+
+    if cmd == "refresh":
+        call(DAEMON_PATH, DAEMON_IFACE, "forceOnNetworkChange")
+        return 0
+
+    if len(argv) < 2:
+        print(__doc__, file=sys.stderr)
+        return 2
+    dev_id = argv[1]
+    dpath = device_path(dev_id)
+
+    simple = {
+        "pair": "requestPairing",
+        "accept": "acceptPairing",
+        "reject": "cancelPairing",
+        "unpair": "unpair",
+    }
+    if cmd in simple:
+        call(dpath, DEVICE_IFACE, simple[cmd])
+        return 0
+
+    if cmd == "ring":
+        plugin_action(dev_id, "findmyphone", "ring")
+        return 0
+    if cmd == "ping":
+        plugin_action(dev_id, "ping", "sendPing")
+        return 0
+    if cmd == "unmount":
+        plugin_action(dev_id, "sftp", "unmount")
+        return 0
+    if cmd == "browse":
+        return browse(dev_id)
+    if cmd == "send-text":
+        plugin_action(dev_id, "share", "shareText", "s", " ".join(argv[2:]))
+        return 0
+    if cmd == "send-file":
+        for path in argv[2:]:
+            url = path if "://" in path else "file://" + os.path.abspath(path)
+            plugin_action(dev_id, "share", "shareUrl", "s", url)
+        return 0
+
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

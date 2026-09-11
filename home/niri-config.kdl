@@ -1,0 +1,207 @@
+// Translated from your hyprland.conf / hyprland.lua.
+// niri is a scrollable-tiling compositor (columns of windows, infinite strip
+// to the right), NOT a dwindle/master compositor like Hyprland, so some
+// concepts (layout=dwindle, master, resizeactive x/y) don't map 1:1.
+// Keybind *feel* (mainMod = SUPER, same letters) is kept as close as possible.
+
+input {
+    keyboard {
+        xkb {
+            layout "de"
+            variant "nodeadkeys"
+        }
+    }
+
+    touchpad {
+        natural-scroll
+        tap
+    }
+
+    // sensitivity = 0 in hyprland.conf means "no modification"
+    mouse {
+        accel-speed 0.0
+    }
+}
+
+// Framework 13 internal panel - adjust the mode if `niri msg outputs` shows
+// a different native resolution/refresh rate after first boot.
+output "eDP-1" {
+    scale 1.25
+}
+
+layout {
+    gaps 2
+
+    focus-ring {
+        width 1
+        active-color "#33ccffee"
+        inactive-color "#111111ee"
+    }
+
+    border {
+        off
+    }
+
+    // rounding = 5 in hyprland's decoration{}
+    // (applies per-window; see the window-rule default below too)
+
+    preset-column-widths {
+        proportion 0.5
+        proportion 0.75
+        proportion 1.0
+    }
+
+    default-column-width { proportion 0.5; }
+}
+
+// animations { enabled = no } in hyprland.conf
+animations {
+    // off
+}
+ 
+prefer-no-csd
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+// --- autostart, mirrors your exec-once lines ---
+spawn-at-startup "swaybg" "-i" "/home/julian/Pictures/nord-bg.png" "-m" "fill"
+spawn-at-startup "qs"
+spawn-at-startup "udiskie" "-a"
+spawn-at-startup "sh" "-c" "swayidle -w timeout 300 'brightnessctl -s set 10' resume 'brightnessctl -r' timeout 600 'loginctl lock-session' timeout 630 'niri msg action power-off-monitors' resume 'niri msg action power-on-monitors' before-sleep 'loginctl lock-session'"
+
+environment {
+    QT_QPA_PLATFORM "wayland;xcb"
+    QT_WAYLAND_DISABLE_WINDOWDECORATION "1"
+    GDK_BACKEND "wayland,x11,*"
+    SDL_VIDEODRIVER "wayland"
+    CLUTTER_BACKEND "wayland"
+    XCURSOR_SIZE "6"
+    XCURSOR_THEME "rose-pine-hyprcursor"
+}
+
+cursor {
+    xcursor-theme "rose-pine-hyprcursor"
+    xcursor-size 8
+}
+
+binds {
+    // $mainMod = SUPER
+    Mod+Q { spawn "kitty"; }
+    Mod+C { close-window; }
+    Mod+M { quit; }
+    Mod+E { spawn "nautilus"; }
+    Mod+V { toggle-window-floating; }
+    Mod+R { spawn "wofi" "--show" "drun" "--style" "/home/julian/.config/wofi/style.css" "--allow-images"; }
+    Mod+F { spawn "firefox"; }
+    // Matches the `em` alias in dotfiles/zsh/.bash_aliases: new frame, quiet,
+    // and -n so emacsclient returns instead of hanging around until the frame
+    // is closed. -a "" starts a daemon if the socket is not up yet.
+    Mod+G { spawn "emacsclient" "-c" "-q" "-n" "-a" ""; }
+    Mod+S { spawn "sh" "-c" "wf-recorder -g \"$(slurp)\" -f /home/julian/Videos/screen-recording.mp4"; }
+
+    // Move focus (columns horizontally, windows within a column vertically)
+    Mod+Left  { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up    { focus-window-up; }
+    Mod+Down  { focus-window-down; }
+
+    // Move windows/columns
+    Mod+Shift+Left  { move-column-left; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Up    { move-window-up; }
+    Mod+Shift+Down  { move-window-down; }
+
+    // Workspaces (niri workspaces are a vertical stack per monitor;
+    // number binds still jump straight to workspace N like before)
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+    Mod+0 { focus-workspace 10; }
+
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+5 { move-column-to-workspace 5; }
+    Mod+Shift+6 { move-column-to-workspace 6; }
+    Mod+Shift+7 { move-column-to-workspace 7; }
+    Mod+Shift+8 { move-column-to-workspace 8; }
+    Mod+Shift+9 { move-column-to-workspace 9; }
+    Mod+Shift+0 { move-column-to-workspace 10; }
+
+    // Resize (closest niri equivalent to hyprland's resizeactive)
+    Mod+Ctrl+Left  { set-column-width "-10%"; }
+    Mod+Ctrl+Right { set-column-width "+10%"; }
+    Mod+Ctrl+Up    { set-window-height "-10%"; }
+    Mod+Ctrl+Down  { set-window-height "+10%"; }
+
+    // Column width. Mod+W cycles the preset-column-widths defined above
+    // (50% / 75% / 100%) - those presets previously had no binding at all,
+    // so they were unreachable. Mod+Shift+W fills the screen without the
+    // true-fullscreen of F11, so the bar stays visible.
+    Mod+W       { switch-preset-column-width; }
+    Mod+Shift+W { maximize-column; }
+    Mod+Ctrl+C  { center-column; }
+
+    // Stacking windows into one column - niri's equivalent of a split.
+    // These are niri's own defaults for these keys.
+    Mod+Comma  { consume-window-into-column; }
+    Mod+Period { expel-window-from-column; }
+
+    // Scrollable-layout overview.
+    Mod+O { toggle-overview; }
+
+    // 3-finger horizontal swipe = switch workspace, like your `gesture` line
+    // (niri binds this by default; no explicit config needed)
+
+    F11 { fullscreen-window; }
+
+    Mod+WheelScrollDown { focus-workspace-down; }
+    Mod+WheelScrollUp   { focus-workspace-up; }
+
+    // Audio
+    XF86AudioMute        { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    XF86AudioRaiseVolume { spawn "wpctl" "set-volume" "-l" "1.5" "@DEFAULT_AUDIO_SINK@" "5%+"; }
+    XF86AudioLowerVolume { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+
+    // Brightness
+    // brightnessctl runs first so the keys still work with the shell down;
+    // the ipc call just makes the on-screen display appear immediately
+    // rather than waiting for quickshell's sysfs poll.
+    XF86MonBrightnessUp   { spawn "sh" "-c" "brightnessctl set +5%; qs ipc call shell brightnessChanged"; }
+    XF86MonBrightnessDown { spawn "sh" "-c" "brightnessctl set 5%-; qs ipc call shell brightnessChanged"; }
+
+    // Color picker (hyprpicker also works fine under niri - it only needs
+    // wlr-screencopy + layer-shell, both of which niri implements)
+    Mod+Shift+C { spawn "hyprpicker" "-a" "--format=hex"; }
+
+    // Lock (swaylock instead of hyprlock - see home.nix)
+    Mod+L { spawn "swaylock"; }
+
+    // Screenshot
+    Mod+Shift+S      { spawn "sh" "-c" "grim -g \"$(slurp)\" - | wl-copy"; }
+    Mod+Ctrl+Shift+S { spawn "sh" "-c" "grim - | wl-copy"; }
+
+    // Shell panels (quickshell). `qs ipc` talks to the running instance.
+    // wlogout is not installed on this system, so Escape opens the shell's
+    // own power menu instead.
+    Mod+Escape      { spawn "qs" "ipc" "call" "shell" "toggle" "power"; }
+    Mod+N           { spawn "qs" "ipc" "call" "shell" "toggle" "notifications"; }
+    Mod+Shift+N     { spawn "qs" "ipc" "call" "shell" "dnd"; }
+    Mod+P           { spawn "qs" "ipc" "call" "shell" "toggle" "quicksettings"; }
+    Mod+D           { spawn "qs" "ipc" "call" "shell" "toggle" "calendar"; }
+    Mod+K           { spawn "qs" "ipc" "call" "shell" "toggle" "kdeconnect"; }
+}
+
+window-rule {
+    geometry-corner-radius 5.0 5.0 5.0 5.0
+    clip-to-geometry true
+}
