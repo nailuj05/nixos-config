@@ -34,8 +34,12 @@ PanelWindow {
     color: "transparent"
 
     visible: layer.showing
-    // Needed so the Wi-Fi password field can actually receive typing.
-    focusable: layer.showing && ShellState.openPanel === "quicksettings"
+    // Keyboard input only reaches a layer surface that asks for it. Quick
+    // settings needs it for the Wi-Fi passphrase field, the power menu for
+    // arrow-key navigation. Everything else stays unfocusable, so opening a
+    // panel does not pull focus out of the window you were working in.
+    focusable: layer.showing
+        && (ShellState.openPanel === "quicksettings" || ShellState.openPanel === "power")
 
     // Click anywhere outside the card to dismiss.
     MouseArea {
