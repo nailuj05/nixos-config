@@ -26,6 +26,8 @@
     ffmpeg
     imagemagick
 
+    qbittorrent
+    proton-vpn
     spotify
     discord
     obsidian

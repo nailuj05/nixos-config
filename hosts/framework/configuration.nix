@@ -18,6 +18,13 @@
   networking.networkmanager.enable = true;
   networking.networkmanager.settings.main.hostname-mode = "none";
 
+  services.avahi = {
+    enable = true;
+    nssmdns4 = true;
+    nssmdns6 = true;
+    openFirewall = true;  # UDP 5353
+  };
+  
   environment.etc."NetworkManager/certs/eduroam-lrz-ca.pem".source =
     pkgs.writeText "eduroam-lrz-ca.pem" ''
     -----BEGIN CERTIFICATE-----
