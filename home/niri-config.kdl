@@ -69,7 +69,8 @@ hotkey-overlay {
 spawn-at-startup "swaybg" "-i" "/home/julian/Pictures/nord-bg.png" "-m" "fill"
 spawn-at-startup "qs"
 spawn-at-startup "udiskie" "-a"
-spawn-at-startup "sh" "-c" "swayidle -w timeout 300 'brightnessctl -s set 10' resume 'brightnessctl -r' timeout 600 'loginctl lock-session' timeout 630 'niri msg action power-off-monitors' resume 'niri msg action power-on-monitors' before-sleep 'loginctl lock-session'"
+// `loginctl lock-session` only emits logind's Lock signal - without a `lock` handler to answer it, the 600s timeout and before-sleep did nothing at all. swaylock -f returns once the lock surface is actually up, which is what makes -w meaningful for before-sleep.
+spawn-at-startup "sh" "-c" "swayidle -w timeout 300 'brightnessctl -s set 10' resume 'brightnessctl -r' timeout 600 'loginctl lock-session' timeout 630 'niri msg action power-off-monitors' resume 'niri msg action power-on-monitors' lock 'swaylock -f' before-sleep 'loginctl lock-session'"
 
 environment {
     QT_QPA_PLATFORM "wayland;xcb"

@@ -21,6 +21,7 @@
     nautilus            # Mod+E file manager
 
     claude-code
+    bluetui
     wl-clipboard
     yt-dlp
     ffmpeg
@@ -32,6 +33,10 @@
     discord
     obsidian
     thunderbird
+
+    libreoffice-qt
+    hyphenDicts.en_GB  # British English
+    hyphenDicts.de_DE
   ];
 
   gtk = {
@@ -57,6 +62,16 @@
     enable = true;
     settings = {
       theme_background = false;
+    };
+  };
+
+  # --- swaylock ------------------------------------------------------
+  programs.swaylock = {
+    enable = true;
+    package = null;
+    settings = {
+      image = "${config.home.homeDirectory}/Pictures/nord-bg.png";
+      scaling = "fill";
     };
   };
 
