@@ -26,14 +26,21 @@
     yt-dlp
     ffmpeg
     imagemagick
+    unzip
+    gnumake
+    tree
+    gcc
 
     qbittorrent
     proton-vpn
     spotify
     discord
     obsidian
+    signal-desktop
     thunderbird
 
+    unityhub
+    
     libreoffice-qt
     hyphenDicts.en_GB  # British English
     hyphenDicts.de_DE
@@ -99,6 +106,8 @@
     config.lib.file.mkOutOfStoreSymlink
       "${config.home.homeDirectory}/dotfiles/emacs/.emacs.custom.el";
 
+  # --- shell --------------------------------------------------------
+
   programs.zsh.shellAliases = {
     et = "emacsclient -nw -cq";
     em = "emacsclient -cqn";
@@ -128,6 +137,14 @@
     shellIntegration.enableZshIntegration = true;
   };
 
+  # --- direnv -------------------------------------------
+  
+  programs.direnv = {
+    enable = true;
+    nix-direnv.enable = true;
+    enableZshIntegration = true;
+  };
+  
   # --- zsh -------------------------------------------------
   programs.zsh = {
     enable = true;
@@ -166,6 +183,14 @@
         # Ctrl+Left / Ctrl+Right jump a word at a time.
         bindkey '^[[1;5D' backward-word
         bindkey '^[[1;5C' forward-word
+
+        eval "$(direnv hook zsh)"
+      ''
+
+      ''
+        if [[ -n "$KITTY_WINDOW_ID" ]]; then
+          alias kssh="kitten ssh"
+        fi
       ''
     ];
   };

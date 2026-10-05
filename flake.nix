@@ -2,13 +2,8 @@
   description = "framework - NixOS + niri + quickshell";
 
   inputs = {
-    # Pinned to the revision this machine was installed from, so the first
-    # `nixos-rebuild switch` is a small delta rather than a full world rebuild.
-    # Bump with: nix flake update
-    nixpkgs.url = "github:NixOS/nixpkgs/a5cc6f2c37bf518436dc8d1c288ccd0c43c2f4c4";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
-    # Must track the same release as nixpkgs above, or home-manager warns
-    # about a version mismatch and can misbehave.
     home-manager = {
       url = "github:nix-community/home-manager/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";

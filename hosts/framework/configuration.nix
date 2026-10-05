@@ -81,8 +81,11 @@
     };
   };
 
+  # Bluetooth
   hardware.bluetooth.enable = true;
-  hardware.bluetooth.powerOnBoot = true;
+
+  # stays down until the quickshell toggle powers it
+  hardware.bluetooth.powerOnBoot = false;
 
   time.timeZone = "Europe/Berlin";
   i18n.defaultLocale = "en_US.UTF-8";
@@ -144,6 +147,19 @@
 
   nixpkgs.config.allowUnfree = true;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+  # Nothing reclaims store space on its own. 30d keeps a month of generations
+  # to roll back to, which is the whole point of them. persistent defaults to
+  # true, so a run missed while the laptop was asleep happens at next boot
+  # rather than being skipped.
+  #
+  # This prunes the system profile; the boot menu only shrinks on the next
+  # nixos-rebuild. Devshells are safe - nix-direnv keeps its own GC roots.
+  nix.gc = {
+    automatic = true;
+    dates = [ "weekly" ];
+    options = "--delete-older-than 30d";
+  };
   programs.niri.enable = true;
   programs.kdeconnect.enable = true;
 
