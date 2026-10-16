@@ -38,6 +38,8 @@
     obsidian
     signal-desktop
     thunderbird
+    anki
+    pandoc
 
     unityhub
     
@@ -111,6 +113,7 @@
   programs.zsh.shellAliases = {
     et = "emacsclient -nw -cq";
     em = "emacsclient -cqn";
+    bc = "bc -l";
   };
 
   programs.kitty = {
@@ -126,8 +129,8 @@
 
       # Slight transparency. Much below ~0.9 and code starts fighting the
       # wallpaper for attention.
-      background_opacity = "0.92";
-      background = "#0d0e13"; # matches the shell's Theme.base
+      background_opacity = "0.95";
+      background = "#0d0e0d"; # matches the shell's Theme.base
 
       confirm_os_window_close = 0;
       bold_font = "auto";
