@@ -24,6 +24,10 @@
     nssmdns6 = true;
     openFirewall = true;  # UDP 5353
   };
+
+  services.tailscale = {
+    enable = true;
+  };
   
   environment.etc."NetworkManager/certs/eduroam-lrz-ca.pem".source =
     pkgs.writeText "eduroam-lrz-ca.pem" ''

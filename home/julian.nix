@@ -30,6 +30,7 @@
     gnumake
     tree
     gcc
+    ty
 
     qbittorrent
     proton-vpn
@@ -40,6 +41,7 @@
     thunderbird
     anki
     pandoc
+    gimp
 
     unityhub
     
