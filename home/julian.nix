@@ -31,6 +31,8 @@
     tree
     gcc
     ty
+    traceroute
+    dig
 
     qbittorrent
     proton-vpn
@@ -42,6 +44,7 @@
     anki
     pandoc
     gimp
+    mpv
 
     unityhub
     
