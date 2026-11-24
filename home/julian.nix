@@ -33,9 +33,9 @@
     ty
     traceroute
     dig
+    openssl
 
     qbittorrent
-    proton-vpn
     spotify
     discord
     obsidian
@@ -88,7 +88,7 @@
       scaling = "fill";
     };
   };
-
+  
   # --- emacs ---------------------------------------------------------
   programs.emacs = {
     enable = true;
@@ -119,6 +119,8 @@
     et = "emacsclient -nw -cq";
     em = "emacsclient -cqn";
     bc = "bc -l";
+    # Enter a flake's devShell keeping this shell, so the p10k prompt and aliases survive.
+    nd = "nix develop -c $SHELL";
   };
 
   programs.kitty = {
@@ -199,6 +201,12 @@
         if [[ -n "$KITTY_WINDOW_ID" ]]; then
           alias kssh="kitten ssh"
         fi
+      ''
+
+      ''
+        claude-work() {
+          CLAUDE_CONFIG_DIR=~/.claude-work claude "$@"
+        }
       ''
     ];
   };

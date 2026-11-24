@@ -28,31 +28,32 @@
   services.tailscale = {
     enable = true;
   };
+
+  services.mullvad-vpn = {
+    enable = true;
+    package = pkgs.mullvad-vpn;
+  };
+  services.resolved.enable = true;
   
   environment.etc."NetworkManager/certs/eduroam-lrz-ca.pem".source =
     pkgs.writeText "eduroam-lrz-ca.pem" ''
     -----BEGIN CERTIFICATE-----
-    MIIDwzCCAqugAwIBAgIBATANBgkqhkiG9w0BAQsFADCBgjELMAkGA1UEBhMCREUx
-    KzApBgNVBAoMIlQtU3lzdGVtcyBFbnRlcnByaXNlIFNlcnZpY2VzIEdtYkgxHzAd
-    BgNVBAsMFlQtU3lzdGVtcyBUcnVzdCBDZW50ZXIxJTAjBgNVBAMMHFQtVGVsZVNl
-    YyBHbG9iYWxSb290IENsYXNzIDIwHhcNMDgxMDAxMTA0MDE0WhcNMzMxMDAxMjM1
-    OTU5WjCBgjELMAkGA1UEBhMCREUxKzApBgNVBAoMIlQtU3lzdGVtcyBFbnRlcnBy
-    aXNlIFNlcnZpY2VzIEdtYkgxHzAdBgNVBAsMFlQtU3lzdGVtcyBUcnVzdCBDZW50
-    ZXIxJTAjBgNVBAMMHFQtVGVsZVNlYyBHbG9iYWxSb290IENsYXNzIDIwggEiMA0G
-    CSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCqX9obX+hzkeXaXPSi5kfl82hVYAUd
-    AqSzm1nzHoqvNK38DcLZSBnuaY/JIPwhqgcZ7bBcrGXHX+0CfHt8LRvWurmAwhiC
-    FoT6ZrAIxlQjgeTNuUk/9k9uN0goOA/FvudocP05l03Sx5iRUKrERLMjfTlH6VJi
-    1hKTXrcxlkIF+3anHqP1wvzpesVsqXFP6st4vGCvx9702cu+fjOlbpSD8DT6Iavq
-    jnKgP6TeMFvvhk1qlVtDRKgQFRzlAVfFmPHmBiiRqiDFt1MmUUOyCxGVWOHAD3bZ
-    wI18gfNycJ5v/hqO2V81xrJvNHy+SE/iWjnX2J14np+GPgNeGYtEotXHAgMBAAGj
-    QjBAMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBS/
-    WSA2AHmgoCJrjNXyYdK4LMuCSjANBgkqhkiG9w0BAQsFAAOCAQEAMQOiYQsfdOhy
-    NsZt+U2e+iKo4YFWz827n+qrkRk4r6p8FU3ztqONpfSO9kSpp+ghla0+AGIWiPAC
-    uvxhI+YzmzB6azZie60EI4RYZeLbK4rnJVM3YlNfvNoBYimipidx5joifsFvHZVw
-    IEoHNN/q/xWA5brXethbdXwFeilHfkCoMRN3zUA7tFFHei4R40cR3p1m0IvVVGb6
-    g1XqfMIpiRvpb7PO4gWEyS8+eIVibslfwXhjdFjASBgMmTnrpMwatXlajRWc2BQN
-    9noHV8cigwUtPJslJj0Ys6lDfMjIq2SPDqO/nBudMNva0Bkuqjzx+zOAduTNrRlP
-    BSeOE6Fuwg==
+    MIIC9DCCAnqgAwIBAgIUGgq70xGtloAJ1YHZRzKaYm6E4SAwCgYIKoZIzj0EAwIw
+    WDELMAkGA1UEBhMCREUxHjAcBgNVBAoMFUxlaWJuaXotUmVjaGVuemVudHJ1bTEp
+    MCcGA1UEAwwgTGVpYm5pei1SZWNoZW56ZW50cnVtIGVkdXJvYW0gQ0EwIBcNMjYw
+    OTExMTU1NDI4WhgPMjA1NjA5MDMxNTU0MjhaMFgxCzAJBgNVBAYTAkRFMR4wHAYD
+    VQQKDBVMZWlibml6LVJlY2hlbnplbnRydW0xKTAnBgNVBAMMIExlaWJuaXotUmVj
+    aGVuemVudHJ1bSBlZHVyb2FtIENBMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEULTQ
+    PT3hn8i9zfGayeoWRKOl33bYMOGKHgaL2wHAeLgr30LG6/t/1alF3/4wqCOU9mg/
+    dTkSHePPjl2cQYAO764Bcps4FPlbVqCcNsZKPMVsfXoXHvCTkXltqqigho1vo4IB
+    ATCB/jASBgNVHRMBAf8ECDAGAQH/AgEBMBYGA1UdJQEB/wQMMAoGCCsGAQUFBwMB
+    MIGwBgNVHR4BAf8EgaUwgaKgbjAPgg1yYWRpdXMubHJ6LmRlMBykGjAYMRYwFAYD
+    VQQDDA1yYWRpdXMubHJ6LmRlMBeBFWVkdXJvYW1AcmFkaXVzLmxyei5kZTAJhgdJ
+    TlZBTElEMAWIAwAAADASoBAGAwAAAKAJDAdJTlZBTElEoTAwCocIAAAAAAAAAAAw
+    IocgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwHQYDVR0OBBYEFAFj
+    G2gLl4tV5QzAzZDEdJQjD2eDMAoGCCqGSM49BAMCA2gAMGUCMQDmvAIYhJaETDDN
+    KVq3k5o9SFGY2XD1Su8F77RkeHJc6ZAa93xIhwlnjbvqd1thvT0CMDIAGS/bdCsG
+    94iGtJ0ODqKXPPuCi7wNgGNSvv+631tXLrA2lhDGa20A1+dA+wAByw==
     -----END CERTIFICATE-----
   '';
   
@@ -74,10 +75,10 @@
       "802-1x" = {
         eap = "peap";
         phase2-auth = "mschapv2";
-        identity = "go69yux";
-        anonymous-identity = "anonymouscat@eduroam.mwn.de";
+        identity = "go69yux@eduroam.mwn.de";
+        anonymous-identity = "anon26wpasup@eduroam.mwn.de";
         ca-cert = "/etc/NetworkManager/certs/eduroam-lrz-ca.pem";
-        altsubject-matches = "DNS:radius.lrz.de";
+        domain-suffix-match = "radius.lrz.de";
         password = "$EDUROAM_PASSWORD";
       };
       ipv4.method = "auto";

@@ -44,6 +44,11 @@ Singleton {
         Quickshell.execDetached(["niri", "msg", "action", "focus-workspace", String(idx)]);
     }
 
+    // Columns are 1-based in niri's pos_in_scrolling_layout.
+    function focusColumn(col) {
+        Quickshell.execDetached(["niri", "msg", "action", "focus-column", String(col)]);
+    }
+
     function toggleOverview() {
         Quickshell.execDetached(["niri", "msg", "action", "toggle-overview"]);
     }
@@ -53,6 +58,39 @@ Singleton {
         if (!outputName)
             return root.workspaces;
         return root.workspaces.filter(w => w.output === outputName);
+    }
+
+    // Columns of one workspace, derived from the window map: niri has no
+    // column objects in its IPC, only each window's position in the scrolling
+    // layout. Floating windows sit outside the strip and are left out.
+    // activeWindowId lets a workspace that is not the focused one still mark
+    // its last-used column (the focused window lives on another output).
+    function columnsFor(wsId, activeWindowId) {
+        const cols = {};
+        for (const id in root._windows) {
+            const w = root._windows[id];
+            if (w.workspace_id !== wsId || w.is_floating)
+                continue;
+            const pos = w.layout && w.layout.pos_in_scrolling_layout;
+            if (!pos)
+                continue;
+            const col = pos[0];
+            const entry = cols[col] || (cols[col] = {
+                col: col,
+                windows: 0,
+                focused: false,
+                active: false,
+                urgent: false
+            });
+            entry.windows++;
+            if (w.id === root._focusedWindowId)
+                entry.focused = true;
+            if (w.id === activeWindowId)
+                entry.active = true;
+            if (w.is_urgent)
+                entry.urgent = true;
+        }
+        return Object.keys(cols).map(k => cols[k]).sort((a, b) => a.col - b.col);
     }
 
     // ---- event handling ----------------------------------------------
@@ -78,6 +116,16 @@ Singleton {
             return;
         list[i] = Object.assign({}, list[i], patch);
         root.workspaces = list;
+    }
+
+    // Same copy-on-write dance as _patchWorkspace, for windows.
+    function _patchWindow(id, patch) {
+        const w = root._windows[id];
+        if (!w)
+            return;
+        const map = Object.assign({}, root._windows);
+        map[id] = Object.assign({}, w, patch);
+        root._windows = map;
     }
 
     function _handleEvent(name, d) {
@@ -153,6 +201,22 @@ Singleton {
             root._syncFocusedWindow();
             break;
         }
+
+        case "WindowLayoutsChanged": {
+            // d.changes is a list of [window id, layout] pairs; niri sends it
+            // whenever columns are added, moved or resized.
+            const map = Object.assign({}, root._windows);
+            for (const [id, layout] of d.changes) {
+                if (map[id])
+                    map[id] = Object.assign({}, map[id], { layout: layout });
+            }
+            root._windows = map;
+            break;
+        }
+
+        case "WindowUrgencyChanged":
+            root._patchWindow(d.id, { is_urgent: d.urgent });
+            break;
 
         case "WindowFocusChanged":
             // d.id is null when focus lands on an empty workspace.
