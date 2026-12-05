@@ -35,6 +35,9 @@
     dig
     openssl
 
+    blender
+    godot
+
     qbittorrent
     spotify
     discord
