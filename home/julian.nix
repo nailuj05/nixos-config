@@ -1,14 +1,8 @@
 { config, lib, pkgs, ... }:
 
 let
-  # niri has no native output mirroring - 26.04 still answers the Mutter
-  # DisplayConfig mirror request with "Mirroring is not yet supported" - so
-  # "mirror" here means: capture the internal panel with wl-mirror and show it
-  # fullscreen on the external output. Bound to Mod+Shift+M in niri-config.kdl;
-  # running it again kills the mirror and goes back to extending.
-  #
-  # `niri msg` is deliberately taken from PATH rather than runtimeInputs, so it
-  # is always the same build as the running compositor.
+  # Mod+Shift+M mirror toggle; niri has no native output cloning. `niri msg`
+  # comes from PATH, not runtimeInputs, to match the running compositor.
   niri-mirror-toggle = pkgs.writeShellApplication {
     name = "niri-mirror-toggle";
     runtimeInputs = with pkgs; [ wl-mirror jq libnotify procps ];
@@ -20,8 +14,7 @@ let
         exit 0
       fi
 
-      # First enabled output that is not the internal panel. A disabled or
-      # unconfigured output reports "logical": null, hence the filter.
+      # A disabled output reports "logical": null.
       external=$(niri msg --json outputs | jq -r --arg internal "$internal" '
         [ to_entries[]
           | select(.key != $internal and .value.logical != null)
@@ -162,7 +155,6 @@ in
     et = "emacsclient -nw -cq";
     em = "emacsclient -cqn";
     bc = "bc -l";
-    # Enter a flake's devShell keeping this shell, so the p10k prompt and aliases survive.
     nd = "nix develop -c $SHELL";
   };
 
@@ -173,12 +165,8 @@ in
       size = 12;
     };
     settings = {
-      # Breathing room inside the window; niri's own `gaps` handles the
-      # space *between* windows.
       window_padding_width = 8;
 
-      # Slight transparency. Much below ~0.9 and code starts fighting the
-      # wallpaper for attention.
       background_opacity = "0.95";
       background = "#0d0e0d"; # matches the shell's Theme.base
 

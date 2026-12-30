@@ -1,8 +1,3 @@
-// Translated from your hyprland.conf / hyprland.lua.
-// niri is a scrollable-tiling compositor (columns of windows, infinite strip
-// to the right), NOT a dwindle/master compositor like Hyprland, so some
-// concepts (layout=dwindle, master, resizeactive x/y) don't map 1:1.
-// Keybind *feel* (mainMod = SUPER, same letters) is kept as close as possible.
 
 input {
     keyboard {
@@ -17,18 +12,13 @@ input {
         tap
     }
 
-    // External mice only - the touchpad is configured in its own block above,
-    // so this does not touch it. accel-speed is libinput's pointer speed:
-    // -1.0 (slowest) .. 0.0 (libinput default) .. 1.0 (fastest). Negative
-    // values shrink the whole acceleration curve, so slow movement gets much
-    // finer while fast flicks still cross the screen.
+    // External mice only; -1.0 slowest .. 0.0 default .. 1.0 fastest.
     mouse {
         accel-speed -0.4
     }
 }
 
-// Framework 13 internal panel - adjust the mode if `niri msg outputs` shows
-// a different native resolution/refresh rate after first boot.
+// Framework 13 internal panel.
 output "eDP-1" {
     scale 1.25
 }
@@ -46,9 +36,6 @@ layout {
         off
     }
 
-    // rounding = 5 in hyprland's decoration{}
-    // (applies per-window; see the window-rule default below too)
-
     preset-column-widths {
         proportion 0.5
         proportion 0.75
@@ -58,7 +45,6 @@ layout {
     default-column-width { proportion 0.5; }
 }
 
-// animations { enabled = no } in hyprland.conf
 animations {
     // off
 }
@@ -69,11 +55,13 @@ hotkey-overlay {
     skip-at-startup
 }
 
-// --- autostart, mirrors your exec-once lines ---
+// --- autostart ---
 spawn-at-startup "swaybg" "-i" "/home/julian/Pictures/nord-bg.png" "-m" "fill"
 spawn-at-startup "qs"
 spawn-at-startup "udiskie" "-a"
-// `loginctl lock-session` only emits logind's Lock signal - without a `lock` handler to answer it, the 600s timeout and before-sleep did nothing at all. swaylock -f returns once the lock surface is actually up, which is what makes -w meaningful for before-sleep.
+// A `lock` handler is required, or logind's Lock signal goes unanswered and
+// both the timeout and before-sleep silently do nothing. swaylock -f returns
+// once the lock surface is up, which is what makes -w work for before-sleep.
 spawn-at-startup "sh" "-c" "swayidle -w timeout 300 'brightnessctl -s set 10' resume 'brightnessctl -r' timeout 600 'loginctl lock-session' timeout 630 'niri msg action power-off-monitors' resume 'niri msg action power-on-monitors' lock 'swaylock -f' before-sleep 'loginctl lock-session'"
 
 environment {
@@ -92,7 +80,6 @@ cursor {
 }
 
 binds {
-    // $mainMod = SUPER
     Mod+Q { spawn "kitty"; }
     Mod+C { close-window; }
     Mod+M { quit; }
@@ -100,13 +87,11 @@ binds {
     Mod+V { toggle-window-floating; }
     Mod+R { spawn "wofi" "--show" "drun" "--style" "/home/julian/.config/wofi/style.css" "--allow-images"; }
     Mod+F { spawn "firefox"; }
-    // Matches the `em` alias in dotfiles/zsh/.bash_aliases: new frame, quiet,
-    // and -n so emacsclient returns instead of hanging around until the frame
-    // is closed. -a "" starts a daemon if the socket is not up yet.
+    // -n returns immediately; -a "" starts the daemon if it is not up.
     Mod+G { spawn "emacsclient" "-c" "-q" "-n" "-a" ""; }
     Mod+S { spawn "sh" "-c" "wf-recorder -g \"$(slurp)\" -f /home/julian/Videos/screen-recording.mp4"; }
 
-    // Move focus (columns horizontally, windows within a column vertically)
+    // Move focus
     Mod+Left  { focus-column-left; }
     Mod+Right { focus-column-right; }
     Mod+Up    { focus-window-up; }
@@ -118,8 +103,7 @@ binds {
     Mod+Shift+Up    { move-window-up; }
     Mod+Shift+Down  { move-window-down; }
 
-    // Workspaces (niri workspaces are a vertical stack per monitor;
-    // number binds still jump straight to workspace N like before)
+    // Workspaces (a vertical stack per monitor)
     Mod+1 { focus-workspace 1; }
     Mod+2 { focus-workspace 2; }
     Mod+3 { focus-workspace 3; }
@@ -142,45 +126,28 @@ binds {
     Mod+Shift+9 { move-column-to-workspace 9; }
     Mod+Shift+0 { move-column-to-workspace 10; }
 
-    // Monitor navigation. These reuse the chords that used to hold the
-    // incremental resize binds (set-column-width / set-window-height), which
-    // went unused next to Mod+W. Without them there was no way at all to put
-    // focus on a second monitor, since niri's `binds` block replaces the
-    // defaults wholesale rather than merging with them.
-    //
-    // Which monitor is "left"/"right" follows the outputs' positions in the
-    // global coordinate space - with no `position` set in an output block,
-    // niri places the external display automatically.
+    // Monitor navigation
     Mod+Ctrl+Left  { focus-monitor-left; }
     Mod+Ctrl+Right { focus-monitor-right; }
     Mod+Ctrl+Up    { focus-monitor-up; }
     Mod+Ctrl+Down  { focus-monitor-down; }
 
-    // Send the focused column to another monitor. niri's own defaults use
-    // these same chords for this.
     Mod+Shift+Ctrl+Left  { move-column-to-monitor-left; }
     Mod+Shift+Ctrl+Right { move-column-to-monitor-right; }
     Mod+Shift+Ctrl+Up    { move-column-to-monitor-up; }
     Mod+Shift+Ctrl+Down  { move-column-to-monitor-down; }
 
-    // Column width. Mod+W cycles the preset-column-widths defined above
-    // (50% / 75% / 100%) - those presets previously had no binding at all,
-    // so they were unreachable. Mod+Shift+W fills the screen without the
-    // true-fullscreen of F11, so the bar stays visible.
+    // Column width. Mod+Shift+W maximises without F11's true fullscreen,
+    // so the bar stays visible.
     Mod+W       { switch-preset-column-width; }
     Mod+Shift+W { maximize-column; }
     Mod+Ctrl+C  { center-column; }
 
-    // Stacking windows into one column - niri's equivalent of a split.
-    // These are niri's own defaults for these keys.
+    // Stack windows into one column
     Mod+Comma  { consume-window-into-column; }
     Mod+Period { expel-window-from-column; }
 
-    // Scrollable-layout overview.
     Mod+O { toggle-overview; }
-
-    // 3-finger horizontal swipe = switch workspace, like your `gesture` line
-    // (niri binds this by default; no explicit config needed)
 
     F11 { fullscreen-window; }
 
@@ -193,32 +160,25 @@ binds {
     XF86AudioLowerVolume { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
 
     // Brightness
-    // brightnessctl runs first so the keys still work with the shell down;
-    // the ipc call just makes the on-screen display appear immediately
-    // rather than waiting for quickshell's sysfs poll.
+    // brightnessctl first so the keys work with the shell down; the ipc call
+    // just makes the OSD appear without waiting for quickshell's poll.
     XF86MonBrightnessUp   { spawn "sh" "-c" "brightnessctl set +5%; qs ipc call shell brightnessChanged"; }
     XF86MonBrightnessDown { spawn "sh" "-c" "brightnessctl set 5%-; qs ipc call shell brightnessChanged"; }
 
-    // Color picker (hyprpicker also works fine under niri - it only needs
-    // wlr-screencopy + layer-shell, both of which niri implements)
+    // Color picker
     Mod+Shift+C { spawn "hyprpicker" "-a" "--format=hex"; }
 
-    // Lock (swaylock instead of hyprlock - see home.nix)
+    // Lock
     Mod+L { spawn "swaylock"; }
 
-    // Mirror the internal panel onto the external display. niri has no native
-    // output cloning, so niri-mirror-toggle (defined in home/julian.nix) puts a
-    // fullscreen wl-mirror window on the external output instead. Press again
-    // to stop mirroring and go back to extending.
+    // Mirror to the external display (toggle); defined in home/julian.nix.
     Mod+Shift+M { spawn "niri-mirror-toggle"; }
 
     // Screenshot
     Mod+Shift+S      { spawn "sh" "-c" "grim -g \"$(slurp)\" - | wl-copy"; }
     Mod+Ctrl+Shift+S { spawn "sh" "-c" "grim - | wl-copy"; }
 
-    // Shell panels (quickshell). `qs ipc` talks to the running instance.
-    // wlogout is not installed on this system, so Escape opens the shell's
-    // own power menu instead.
+    // Shell panels (quickshell)
     Mod+Escape      { spawn "qs" "ipc" "call" "shell" "toggle" "power"; }
     Mod+N           { spawn "qs" "ipc" "call" "shell" "toggle" "notifications"; }
     Mod+Shift+N     { spawn "qs" "ipc" "call" "shell" "dnd"; }

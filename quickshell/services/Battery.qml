@@ -10,15 +10,23 @@ Singleton {
     readonly property var device: UPower.displayDevice
     readonly property bool available: root.device !== null && root.device.isLaptopBattery
 
-    // Quickshell normalises this to 0..1, even though UPower's own DBus
-    // property is 0..100. Same convention as WifiNetwork.signalStrength.
-    readonly property int percent: root.device ? Math.round(root.device.percentage * 100) : 0
+    // -1 off. Forces a discharging charge level so the bar badge and the
+    // alarm can be checked without running the battery down.
+    property int preview: -1
 
-    readonly property bool charging: root.device
+    // Quickshell normalises percentage to 0..1, even though UPower's own
+    // DBus property is 0..100.
+    readonly property int percent: root.preview >= 0
+        ? root.preview
+        : root.device ? Math.round(root.device.percentage * 100) : 0
+
+    readonly property bool charging: root.preview < 0
+        && root.device
         && (root.device.state === UPowerDeviceState.Charging
             || root.device.state === UPowerDeviceState.PendingCharge)
 
-    readonly property bool full: root.device
+    readonly property bool full: root.preview < 0
+        && root.device
         && root.device.state === UPowerDeviceState.FullyCharged
 
     readonly property bool low: !root.charging && root.percent <= 20

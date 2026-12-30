@@ -9,13 +9,11 @@ import qs.popouts
 import qs.services
 
 ShellRoot {
-    // Lets niri keybinds drive the shell, e.g.
-    //   qs ipc call shell toggle quicksettings
+    // Lets niri keybinds drive the shell: qs ipc call shell <fn> [args]
     IpcHandler {
         target: "shell"
 
-        // Panels are per screen; a keybind means "on the display I am
-        // currently working on".
+        // Panels are per screen; a keybind means the focused display.
         function toggle(panel: string): void {
             ShellState.toggle(panel, Niri.focusedOutput);
         }
@@ -32,8 +30,7 @@ ShellRoot {
             Notifs.clearHistory();
         }
 
-        // Called by the backlight keybinds right after brightnessctl runs,
-        // so the OSD appears immediately instead of on the next poll.
+        // Called by the backlight keybinds so the OSD does not wait for a poll.
         function brightnessChanged(): void {
             Brightness.refresh();
         }
@@ -42,8 +39,6 @@ ShellRoot {
             ShellState.idleInhibited = !ShellState.idleInhibited;
         }
 
-        // Fires the lowest battery alert on demand, so the alarm can be
-        // checked without running the battery down to 7%.
         function batteryAlarmTest(): void {
             BatteryAlarm.test();
         }
@@ -52,26 +47,19 @@ ShellRoot {
             return ShellState.openPanel === "" ? "closed" : ShellState.openPanel;
         }
 
-        // Quickshell watches the QML files, but editors that save by writing
-        // a temp file and renaming it over the original swap the inode out
-        // from under the watcher, so edits can go unnoticed. This is the
-        // reliable way to force a reload.
+        // Editors that save by rename swap the inode out from under
+        // Quickshell's file watcher, so edits can go unnoticed.
         function reload(): void {
             Quickshell.reload(true);
         }
     }
 
-    // QML singletons are constructed lazily, on first property access. The
-    // notification server has to own its DBus name whether or not anything
-    // is currently reading from it, and the niri event stream should be
-    // connected before the first frame - so both are touched here.
+    // Singletons are constructed lazily, on first property access; these
+    // have to exist whether or not any UI is reading them.
     QtObject {
         Component.onCompleted: {
             void Niri.connected;
             void Notifs.dnd;
-            // Nothing in the bar reads BatteryAlarm, and a QML singleton that
-            // is never touched is never constructed - so without this the
-            // alarm would simply not exist.
             void BatteryAlarm.soundEnabled;
         }
     }

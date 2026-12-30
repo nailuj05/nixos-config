@@ -54,4 +54,6 @@ Singleton {
     // Short and un-bouncy. Animation should be felt, not watched.
     readonly property int animFast: 110
     readonly property int animNormal: 180
+    // Half-cycle of the low-battery pulse.
+    readonly property int animPulse: 900
 }

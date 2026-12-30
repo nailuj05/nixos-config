@@ -5,7 +5,6 @@
     ./hardware-configuration.nix
   ];
 
-  # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
@@ -28,7 +27,6 @@
   # Printing: HP Officejet Pro 8600 (IPP Everywhere / AirPrint, no HP driver needed)
   services.printing = {
     enable = true;
-    # Discover IPP printers on the LAN automatically
     browsing = true;
   };
 
@@ -46,28 +44,14 @@
   ];
   hardware.printers.ensureDefaultPrinter = "OfficejetPro8600";
 
-  # Instance 1: the company tailnet (headscale at https://vpn.truphysics.com).
-  # This is the "primary" - it owns the shared, machine-global bits of tailscale's
-  # Linux plumbing: the ts-* iptables chains, the `ip rule` entries at priority
-  # 5210-5270, the 100.100.100.100 MagicDNS route, and the fd7a:115c:a1e0::/48
-  # IPv6 route. There is exactly one of each of those on a host, so the second
-  # instance below is deliberately configured not to fight over them.
+  # Company tailnet. Owns the host-global plumbing (ts-* chains, ip rules,
+  # MagicDNS route); see README.
   services.tailscale = {
     enable = true;
   };
 
-  # Instance 2: the personal Tailscale SaaS tailnet, running side by side with
-  # the company one. tailscaled itself supports this fine - every piece of
-  # per-instance state is a flag - so the four things that must differ are:
-  #
-  #   --state   separate state file, or the two would overwrite each other's keys
-  #   --socket  separate control socket, so each `tailscale` CLI talks to one daemon
-  #   --port    separate WireGuard UDP port (41641 is taken by instance 1)
-  #   --tun     separate tunnel interface (tailscale0 is taken by instance 1)
-  #
-  # The host-global resources listed above are handled at login time instead,
-  # with `--netfilter-mode=off --accept-dns=false` (see the comment at the bottom
-  # of this block).
+  # Personal tailnet, second instance. Login once with:
+  #   sudo tailscale-personal up --netfilter-mode=off
   systemd.services.tailscaled-personal = {
     description = "Tailscale node agent (personal tailnet)";
     wants = [ "network-pre.target" "network-online.target" ];
@@ -76,14 +60,10 @@
       "network-online.target"
       "NetworkManager.service"
       "systemd-resolved.service"
-      # Start after the company instance so that instance lays down the shared
-      # ip rules and netfilter chains first.
       "tailscaled.service"
     ];
     wantedBy = [ "multi-user.target" ];
 
-    # Same PATH the upstream NixOS tailscale module gives tailscaled; kmod is
-    # what it uses to modprobe tun.
     path = with pkgs; [ procps getent kmod coreutils findutils gnugrep gnused ];
 
     serviceConfig = {
@@ -97,13 +77,20 @@
           --tun=tailscale1
       '';
 
-      # Deliberately NO ExecStopPost. The upstream unit runs `tailscaled --cleanup`
-      # on stop, which deletes the ip rules and ts-* netfilter chains host-wide
-      # rather than only this instance's - so running it here would rip the
-      # company instance's routing out from under it. This instance creates none
-      # of that (netfilter-mode=off), and its tun device disappears with the
-      # process, so there is nothing left to clean up.
+      # Let this instance register its MagicDNS with resolved, the way the
+      # company instance does on tailscale0. Setting resolved's per-link config
+      # from outside does not survive - tailscaled pushes its own config shortly
+      # after the unit reports ready and wipes it. This tailnet publishes no
+      # global resolvers, so it registers scoped (-DefaultRoute) and cannot
+      # shadow company resolution. The pref persists in tailscaled.state, so
+      # this only matters for a fresh state dir; `-` keeps a pre-login failure
+      # from tripping Restart.
+      ExecStartPost = [
+        "-${pkgs.tailscale}/bin/tailscale --socket=/run/tailscale-personal/tailscaled.sock set --accept-dns=true"
+      ];
 
+      # No ExecStopPost: `tailscaled --cleanup` tears down the ip rules and
+      # ts-* chains host-wide, which would break the company instance.
       RuntimeDirectory = "tailscale-personal";
       RuntimeDirectoryMode = "0755";
       StateDirectory = "tailscale-personal";
@@ -112,30 +99,6 @@
       CacheDirectoryMode = "0750";
     };
   };
-
-  # `tailscale` with no --socket always talks to the company daemon, so this is
-  # the CLI for the personal one: `tailscale-personal status`, `... ip`, etc.
-  #
-  # First-time login (run once, by hand, after a rebuild):
-  #
-  #   sudo tailscale-personal up --netfilter-mode=off --accept-dns=false
-  #
-  # Both flags are preferences, stored in the state file, so they persist and
-  # only need to be given once:
-  #
-  #   --netfilter-mode=off  tailscale's iptables chains are named ts-input /
-  #       ts-forward / ts-postrouting with no per-instance suffix, so a second
-  #       instance managing netfilter would flush and rewrite the company
-  #       instance's rules. "off" means this instance installs none. The cost is
-  #       no SNAT and no inbound filtering on tailscale1, which only matters if
-  #       you want this node to be an exit node or a subnet router for the
-  #       personal tailnet - outbound and normal peer-to-peer traffic are fine.
-  #
-  #   --accept-dns=false  MagicDNS resolves through 100.100.100.100, which can
-  #       only be routed to one tun device. The company instance owns it, and it
-  #       is the one that needs it for internal names under
-  #       tailnet.truphysics.com. Use the personal peers' 100.x addresses, or
-  #       `tailscale-personal status`, to reach them.
 
   services.mullvad-vpn = {
     enable = true;
@@ -194,7 +157,6 @@
     };
   };
 
-  # Bluetooth
   hardware.bluetooth.enable = true;
 
   # stays down until the quickshell toggle powers it
@@ -286,6 +248,14 @@
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
+  # `nix develop` registers no GC root, and --delete-older-than only prunes
+  # profile generations: unrooted dev-shell closures are swept immediately.
+  # Projects with an .envrc get a root from nix-direnv; these keep the build
+  # inputs of shells entered by hand alive too, so re-entering one does not
+  # re-download its whole closure (framemate's alone is 4.8 GiB).
+  nix.settings.keep-outputs = true;
+  nix.settings.keep-derivations = true;
+
   programs.niri.enable = true;
   programs.kdeconnect.enable = true;
 
@@ -357,8 +327,7 @@
     polkit_gnome
     firefox
 
-    # `tailscale` with no --socket always talks to the company daemon, so this
-    # is the CLI for the personal instance: `tailscale-personal status`, etc.
+    # CLI for the personal tailscaled; bare `tailscale` means the company one.
     (writeShellScriptBin "tailscale-personal" ''
       exec ${tailscale}/bin/tailscale \
         --socket=/run/tailscale-personal/tailscaled.sock "$@"

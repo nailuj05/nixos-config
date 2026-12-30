@@ -4,21 +4,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Warns when the battery runs down. Nothing on this machine did that before:
-// UPower is set to HybridSleep at PercentageCritical=5 (/etc/UPower/UPower.conf),
-// but it fires that silently, so the first sign of trouble was the laptop
-// going to sleep.
-//
-// Alerts go out through notify-send rather than being injected into Notifs
-// directly. That looks like a detour, but Notifs owns org.freedesktop.Notifications
-// for this session, so the notification lands back in our own server and renders
-// as an ordinary toast - which means it gets the NotifCard styling, the history
-// entry in the notification centre, and the critical-urgency handling (pinned
-// until acknowledged, shown even under DND) for free.
+// Low-battery alerts. Sent via notify-send so they land back in our own
+// notification server and render as ordinary toasts. See README.
 Singleton {
     id: root
 
-    // Descending. `pct` is the level at or below which the alert fires.
+    // Descending; `pct` is the level at or below which the alert fires.
     readonly property var thresholds: [
         {
             pct: 20,
@@ -33,7 +24,7 @@ Singleton {
             sound: "alarm-clock-elapsed"
         },
         {
-            // Last warning with time to act: UPower hybrid-sleeps at 5%.
+            // UPower hybrid-sleeps at 5%.
             pct: 7,
             urgency: "critical",
             title: "Battery almost empty",
@@ -45,14 +36,11 @@ Singleton {
 
     readonly property string soundDir: "/run/current-system/sw/share/sounds/freedesktop/stereo"
 
-    // How far the charge has to climb back up before an already-fired
-    // threshold re-arms. Without this, a battery hovering on the boundary
-    // (20 -> 21 -> 20) would alert over and over.
+    // Stops a battery hovering on a boundary from alerting repeatedly.
     readonly property int rearmMargin: 5
 
-    // The threshold most recently alerted on, or 0 for "none pending".
-    // Persisted so that reloading the config - which reruns this singleton
-    // from scratch - does not re-announce a level you already dismissed.
+    // Last level alerted on, 0 for none. Persisted so a config reload does
+    // not re-announce a level already dismissed.
     PersistentProperties {
         id: persist
         reloadableId: "batteryAlarm"
@@ -60,17 +48,11 @@ Singleton {
         property int firedPct: 0
     }
 
-    // `urgency` is the alerting level's, and decides whether DND applies.
     function _play(name: string, urgency: string): void {
         if (!root.soundEnabled)
             return;
 
-        // Keep the sound in step with whether a toast is actually shown.
-        // Notifs drops non-critical notifications under DND, so playing a
-        // sound for one would beep at you with nothing on screen to explain
-        // it. The two real alarms are critical, bypass DND there, and so
-        // stay audible here too - being unmissable is the whole point of
-        // them. Only the advisory 20% alert is silenced along with its toast.
+        // Keep the sound in step with whether a toast is shown at all.
         if (Notifs.dnd && urgency !== "critical")
             return;
         sound.command = ["pw-play", root.soundDir + "/" + name + ".oga"];
@@ -91,8 +73,6 @@ Singleton {
             // battery icon, so naming one only produces a "could not load
             // icon" warning. With none set, NotifCard falls back to its own
             // critical glyph, which is what an alarm should look like anyway.
-            // Critical toasts are pinned by Notifs regardless; this keeps the
-            // intent explicit for anything else that might read it.
             "--expire-time", level.urgency === "critical" ? "0" : "10000",
             level.title,
             body
@@ -106,7 +86,6 @@ Singleton {
         if (!Battery.available)
             return;
 
-        // On the charger, nothing is wrong and everything re-arms.
         if (Battery.charging || Battery.full) {
             persist.firedPct = 0;
             return;
@@ -114,14 +93,11 @@ Singleton {
 
         const pct = Battery.percent;
 
-        // Charge recovered well above the last alert (or UPower reported
-        // nonsense for a moment) - treat the alarm as reset.
+        // Recovered well above the last alert: re-arm.
         if (persist.firedPct > 0 && pct > persist.firedPct + root.rearmMargin)
             persist.firedPct = 0;
 
-        // Most severe threshold the current charge has reached. Dropping
-        // several levels between UPower updates should alert once, at the
-        // lowest level reached, not once per level skipped.
+        // Most severe level reached: dropping several at once alerts once.
         let hit = null;
         for (const level of root.thresholds) {
             if (pct <= level.pct)
@@ -131,7 +107,6 @@ Singleton {
         if (!hit)
             return;
 
-        // Already announced this level, or a worse one.
         if (persist.firedPct !== 0 && hit.pct >= persist.firedPct)
             return;
 
@@ -139,10 +114,17 @@ Singleton {
         root._alert(hit);
     }
 
-    // Lets a keybind or `qs ipc call shell batteryAlarmTest` fire the most
-    // severe alert without having to actually flatten the battery.
+    // `qs ipc call shell batteryAlarmTest` - drives the real code path, and
+    // lets go again so the display returns to the actual charge.
     function test(): void {
-        root._alert(root.thresholds[root.thresholds.length - 1]);
+        Battery.preview = root.thresholds[root.thresholds.length - 1].pct;
+        previewReset.restart();
+    }
+
+    Timer {
+        id: previewReset
+        interval: 10000
+        onTriggered: Battery.preview = -1
     }
 
     Process {
@@ -153,7 +135,6 @@ Singleton {
         id: sound
     }
 
-    // UPower pushes these over DBus, so this is event-driven rather than polled.
     Connections {
         target: Battery
 
@@ -169,8 +150,7 @@ Singleton {
             root.check();
         }
 
-        // UPower's display device resolves slightly after startup, so the
-        // first meaningful check usually happens here.
+        // Resolves slightly after startup, so this is usually the first check.
         function onAvailableChanged(): void {
             root.check();
         }
