@@ -1,5 +1,43 @@
 { config, lib, pkgs, ... }:
 
+let
+  # niri has no native output mirroring - 26.04 still answers the Mutter
+  # DisplayConfig mirror request with "Mirroring is not yet supported" - so
+  # "mirror" here means: capture the internal panel with wl-mirror and show it
+  # fullscreen on the external output. Bound to Mod+Shift+M in niri-config.kdl;
+  # running it again kills the mirror and goes back to extending.
+  #
+  # `niri msg` is deliberately taken from PATH rather than runtimeInputs, so it
+  # is always the same build as the running compositor.
+  niri-mirror-toggle = pkgs.writeShellApplication {
+    name = "niri-mirror-toggle";
+    runtimeInputs = with pkgs; [ wl-mirror jq libnotify procps ];
+    text = ''
+      internal="eDP-1"
+
+      if pkill -x wl-mirror; then
+        notify-send -a niri "Mirroring off"
+        exit 0
+      fi
+
+      # First enabled output that is not the internal panel. A disabled or
+      # unconfigured output reports "logical": null, hence the filter.
+      external=$(niri msg --json outputs | jq -r --arg internal "$internal" '
+        [ to_entries[]
+          | select(.key != $internal and .value.logical != null)
+          | .key
+        ] | first // empty')
+
+      if [ -z "$external" ]; then
+        notify-send -a niri "Mirroring" "No external display connected"
+        exit 1
+      fi
+
+      notify-send -a niri "Mirroring" "$internal to $external"
+      exec wl-mirror --fullscreen-output "$external" --scaling fit "$internal"
+    '';
+  };
+in
 {
   home.username = "julian";
   home.homeDirectory = "/home/julian";
@@ -19,6 +57,8 @@
     wf-recorder         # Mod+S screen recording
     hyprpicker          # Mod+Shift+C colour picker
     nautilus            # Mod+E file manager
+    imv
+    niri-mirror-toggle  # Mod+Shift+M mirror to external display
 
     claude-code
     bluetui
@@ -44,14 +84,14 @@
     obsidian
     signal-desktop
     thunderbird
-    anki
+    anki-bin
     pandoc
     gimp
     mpv
 
     unityhub
     
-    libreoffice-qt
+    libreoffice
     hyphenDicts.en_GB  # British English
     hyphenDicts.de_DE
   ];

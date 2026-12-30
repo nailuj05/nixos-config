@@ -17,9 +17,13 @@ input {
         tap
     }
 
-    // sensitivity = 0 in hyprland.conf means "no modification"
+    // External mice only - the touchpad is configured in its own block above,
+    // so this does not touch it. accel-speed is libinput's pointer speed:
+    // -1.0 (slowest) .. 0.0 (libinput default) .. 1.0 (fastest). Negative
+    // values shrink the whole acceleration curve, so slow movement gets much
+    // finer while fast flicks still cross the screen.
     mouse {
-        accel-speed 0.0
+        accel-speed -0.4
     }
 }
 
@@ -138,11 +142,26 @@ binds {
     Mod+Shift+9 { move-column-to-workspace 9; }
     Mod+Shift+0 { move-column-to-workspace 10; }
 
-    // Resize (closest niri equivalent to hyprland's resizeactive)
-    Mod+Ctrl+Left  { set-column-width "-10%"; }
-    Mod+Ctrl+Right { set-column-width "+10%"; }
-    Mod+Ctrl+Up    { set-window-height "-10%"; }
-    Mod+Ctrl+Down  { set-window-height "+10%"; }
+    // Monitor navigation. These reuse the chords that used to hold the
+    // incremental resize binds (set-column-width / set-window-height), which
+    // went unused next to Mod+W. Without them there was no way at all to put
+    // focus on a second monitor, since niri's `binds` block replaces the
+    // defaults wholesale rather than merging with them.
+    //
+    // Which monitor is "left"/"right" follows the outputs' positions in the
+    // global coordinate space - with no `position` set in an output block,
+    // niri places the external display automatically.
+    Mod+Ctrl+Left  { focus-monitor-left; }
+    Mod+Ctrl+Right { focus-monitor-right; }
+    Mod+Ctrl+Up    { focus-monitor-up; }
+    Mod+Ctrl+Down  { focus-monitor-down; }
+
+    // Send the focused column to another monitor. niri's own defaults use
+    // these same chords for this.
+    Mod+Shift+Ctrl+Left  { move-column-to-monitor-left; }
+    Mod+Shift+Ctrl+Right { move-column-to-monitor-right; }
+    Mod+Shift+Ctrl+Up    { move-column-to-monitor-up; }
+    Mod+Shift+Ctrl+Down  { move-column-to-monitor-down; }
 
     // Column width. Mod+W cycles the preset-column-widths defined above
     // (50% / 75% / 100%) - those presets previously had no binding at all,
@@ -186,6 +205,12 @@ binds {
 
     // Lock (swaylock instead of hyprlock - see home.nix)
     Mod+L { spawn "swaylock"; }
+
+    // Mirror the internal panel onto the external display. niri has no native
+    // output cloning, so niri-mirror-toggle (defined in home/julian.nix) puts a
+    // fullscreen wl-mirror window on the external output instead. Press again
+    // to stop mirroring and go back to extending.
+    Mod+Shift+M { spawn "niri-mirror-toggle"; }
 
     // Screenshot
     Mod+Shift+S      { spawn "sh" "-c" "grim -g \"$(slurp)\" - | wl-copy"; }

@@ -42,6 +42,12 @@ ShellRoot {
             ShellState.idleInhibited = !ShellState.idleInhibited;
         }
 
+        // Fires the lowest battery alert on demand, so the alarm can be
+        // checked without running the battery down to 7%.
+        function batteryAlarmTest(): void {
+            BatteryAlarm.test();
+        }
+
         function state(): string {
             return ShellState.openPanel === "" ? "closed" : ShellState.openPanel;
         }
@@ -63,6 +69,10 @@ ShellRoot {
         Component.onCompleted: {
             void Niri.connected;
             void Notifs.dnd;
+            // Nothing in the bar reads BatteryAlarm, and a QML singleton that
+            // is never touched is never constructed - so without this the
+            // alarm would simply not exist.
+            void BatteryAlarm.soundEnabled;
         }
     }
 

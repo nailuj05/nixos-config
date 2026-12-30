@@ -25,9 +25,117 @@
     openFirewall = true;  # UDP 5353
   };
 
+  # Printing: HP Officejet Pro 8600 (IPP Everywhere / AirPrint, no HP driver needed)
+  services.printing = {
+    enable = true;
+    # Discover IPP printers on the LAN automatically
+    browsing = true;
+  };
+
+  hardware.printers.ensurePrinters = [
+    {
+      name = "OfficejetPro8600";
+      description = "HP Officejet Pro 8600";
+      location = "LAN";
+      deviceUri = "ipp://HPD81061.local:631/ipp/printer";
+      model = "everywhere";
+      ppdOptions = {
+        PageSize = "A4";
+      };
+    }
+  ];
+  hardware.printers.ensureDefaultPrinter = "OfficejetPro8600";
+
+  # Instance 1: the company tailnet (headscale at https://vpn.truphysics.com).
+  # This is the "primary" - it owns the shared, machine-global bits of tailscale's
+  # Linux plumbing: the ts-* iptables chains, the `ip rule` entries at priority
+  # 5210-5270, the 100.100.100.100 MagicDNS route, and the fd7a:115c:a1e0::/48
+  # IPv6 route. There is exactly one of each of those on a host, so the second
+  # instance below is deliberately configured not to fight over them.
   services.tailscale = {
     enable = true;
   };
+
+  # Instance 2: the personal Tailscale SaaS tailnet, running side by side with
+  # the company one. tailscaled itself supports this fine - every piece of
+  # per-instance state is a flag - so the four things that must differ are:
+  #
+  #   --state   separate state file, or the two would overwrite each other's keys
+  #   --socket  separate control socket, so each `tailscale` CLI talks to one daemon
+  #   --port    separate WireGuard UDP port (41641 is taken by instance 1)
+  #   --tun     separate tunnel interface (tailscale0 is taken by instance 1)
+  #
+  # The host-global resources listed above are handled at login time instead,
+  # with `--netfilter-mode=off --accept-dns=false` (see the comment at the bottom
+  # of this block).
+  systemd.services.tailscaled-personal = {
+    description = "Tailscale node agent (personal tailnet)";
+    wants = [ "network-pre.target" "network-online.target" ];
+    after = [
+      "network-pre.target"
+      "network-online.target"
+      "NetworkManager.service"
+      "systemd-resolved.service"
+      # Start after the company instance so that instance lays down the shared
+      # ip rules and netfilter chains first.
+      "tailscaled.service"
+    ];
+    wantedBy = [ "multi-user.target" ];
+
+    # Same PATH the upstream NixOS tailscale module gives tailscaled; kmod is
+    # what it uses to modprobe tun.
+    path = with pkgs; [ procps getent kmod coreutils findutils gnugrep gnused ];
+
+    serviceConfig = {
+      Type = "notify";
+      Restart = "on-failure";
+      ExecStart = ''
+        ${pkgs.tailscale}/bin/tailscaled \
+          --state=/var/lib/tailscale-personal/tailscaled.state \
+          --socket=/run/tailscale-personal/tailscaled.sock \
+          --port=41642 \
+          --tun=tailscale1
+      '';
+
+      # Deliberately NO ExecStopPost. The upstream unit runs `tailscaled --cleanup`
+      # on stop, which deletes the ip rules and ts-* netfilter chains host-wide
+      # rather than only this instance's - so running it here would rip the
+      # company instance's routing out from under it. This instance creates none
+      # of that (netfilter-mode=off), and its tun device disappears with the
+      # process, so there is nothing left to clean up.
+
+      RuntimeDirectory = "tailscale-personal";
+      RuntimeDirectoryMode = "0755";
+      StateDirectory = "tailscale-personal";
+      StateDirectoryMode = "0700";
+      CacheDirectory = "tailscale-personal";
+      CacheDirectoryMode = "0750";
+    };
+  };
+
+  # `tailscale` with no --socket always talks to the company daemon, so this is
+  # the CLI for the personal one: `tailscale-personal status`, `... ip`, etc.
+  #
+  # First-time login (run once, by hand, after a rebuild):
+  #
+  #   sudo tailscale-personal up --netfilter-mode=off --accept-dns=false
+  #
+  # Both flags are preferences, stored in the state file, so they persist and
+  # only need to be given once:
+  #
+  #   --netfilter-mode=off  tailscale's iptables chains are named ts-input /
+  #       ts-forward / ts-postrouting with no per-instance suffix, so a second
+  #       instance managing netfilter would flush and rewrite the company
+  #       instance's rules. "off" means this instance installs none. The cost is
+  #       no SNAT and no inbound filtering on tailscale1, which only matters if
+  #       you want this node to be an exit node or a subnet router for the
+  #       personal tailnet - outbound and normal peer-to-peer traffic are fine.
+  #
+  #   --accept-dns=false  MagicDNS resolves through 100.100.100.100, which can
+  #       only be routed to one tun device. The company instance owns it, and it
+  #       is the one that needs it for internal names under
+  #       tailnet.truphysics.com. Use the personal peers' 100.x addresses, or
+  #       `tailscale-personal status`, to reach them.
 
   services.mullvad-vpn = {
     enable = true;
@@ -151,20 +259,33 @@
   '';
 
   nixpkgs.config.allowUnfree = true;
-  nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  # Nothing reclaims store space on its own. 30d keeps a month of generations
-  # to roll back to, which is the whole point of them. persistent defaults to
-  # true, so a run missed while the laptop was asleep happens at next boot
-  # rather than being skipped.
-  #
-  # This prunes the system profile; the boot menu only shrinks on the next
-  # nixos-rebuild. Devshells are safe - nix-direnv keeps its own GC roots.
   nix.gc = {
     automatic = true;
-    dates = [ "weekly" ];
+    dates = "weekly";
     options = "--delete-older-than 30d";
   };
+  
+  # discord fix
+  nixpkgs.overlays = [
+    (final: prev: {
+      discord = prev.discord.override {
+        unwrappedDiscord = prev.discord.passthru.unwrappedDiscord.overrideAttrs (old: {
+          nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ prev.jq ];
+          postInstall = (old.postInstall or "") + ''
+            info="$out/opt/Discord/resources/build_info.json"
+            jq --arg root "$out/opt/Discord/modules" \
+               '. + { disableUpdater: true, localModulesRoot: $root }' \
+               "$info" > "$info.new"
+            mv "$info.new" "$info"
+          '';
+        });
+      };
+    })
+  ];
+
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
   programs.niri.enable = true;
   programs.kdeconnect.enable = true;
 
@@ -235,6 +356,13 @@
     wl-clipboard
     polkit_gnome
     firefox
+
+    # `tailscale` with no --socket always talks to the company daemon, so this
+    # is the CLI for the personal instance: `tailscale-personal status`, etc.
+    (writeShellScriptBin "tailscale-personal" ''
+      exec ${tailscale}/bin/tailscale \
+        --socket=/run/tailscale-personal/tailscaled.sock "$@"
+    '')
   ];
 
   system.stateVersion = "26.05";
