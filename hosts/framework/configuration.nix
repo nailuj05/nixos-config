@@ -24,6 +24,8 @@
     openFirewall = true;  # UDP 5353
   };
 
+  services.flatpak.enable = true;
+
   # Printing: HP Officejet Pro 8600 (IPP Everywhere / AirPrint, no HP driver needed)
   services.printing = {
     enable = true;
